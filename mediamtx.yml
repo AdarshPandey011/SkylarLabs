@@ -1,0 +1,21 @@
+logLevel: info
+logDestinations: [stdout]
+api: yes
+apiAddress: :8888
+webrtc: yes
+webrtcAddress: :8888
+webrtcEncryption: no
+rtspAddress: :8554
+rtspEncryption: no
+rtmpAddress: :1935
+rtmpEncryption: no
+hls: yes
+hlsAddress: :8888
+hlsEncryption: no
+paths:
+  ~^camera-.*$:
+    source: publisher
+    sourceProtocol: tcp
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s

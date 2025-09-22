@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: face_detection
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    ports:
+      - "8888:8888"  # WebRTC
+      - "8889:8889"  # RTSP
+      - "8890:8890"  # RTMP
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    command: mediamtx
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/face_detection
+      JWT_SECRET: your-super-secret-jwt-key-change-in-production
+      WORKER_URL: http://worker:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      BACKEND_URL: http://backend:8000
+      MEDIAMTX_URL: http://mediamtx:8888
+    depends_on:
+      - backend
+      - mediamtx
+    volumes:
+      - ./worker:/app
+    devices:
+      - /dev/video0:/dev/video0  # For camera access if needed
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_URL: http://localhost:8000
+      VITE_MEDIAMTX_URL: http://localhost:8888
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:
